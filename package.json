@@ -20,33 +20,36 @@
     "docs:demo": "npm run seed:demo && npm run screenshots"
   },
   "dependencies": {
-    "@astrojs/check": "^0.9.11",
-    "@astrojs/node": "^11.1.9",
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/node": "^11.1.15",
     "@popperjs/core": "^2.11.8",
-    "admin-lte": "^4.10.0",
+    "admin-lte": "^4.10.4",
     "archiver": "^8.0.0",
-    "astro": "^7.4.1",
+    "astro": "^7.4.14",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.0.3",
-    "bootstrap": "^5.3.8",
+    "better-sqlite3": "^13.2.0",
+    "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
-    "chart.js": "^4.5.1",
-    "cronstrue": "^3.36.0",
+    "chart.js": "^4.6.2",
+    "cronstrue": "^3.54.0",
     "node-cron": "^4.6.0",
-    "nodemailer": "^10.1.7"
+    "nodemailer": "^10.6.2"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1",
+    "@playwright/test": "^1.65.2",
     "@types/better-sqlite3": "^9.6.0",
     "@types/bootstrap": "^5.2.11",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@types/node-cron": "^3.0.11",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3"
   },
   "overrides": {
     "yaml": "^2.9.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "readdir-glob": {
+      "minimatch": "^11.0.10"
+    }
   },
   "allowScripts": {
     "better-sqlite3": false

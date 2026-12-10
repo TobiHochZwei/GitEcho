@@ -34,6 +34,7 @@ let discoveredRepos: Array<{
   skip_backup: number;
   notes: string | null;
   debug_trace: number;
+  force_push_recovery: number;
 }> = [];
 let discoveredError: string | null = null;
 let archivedCount = 0;
@@ -51,6 +52,7 @@ try {
     skip_backup: r.skip_backup,
     notes: r.notes,
     debug_trace: r.debug_trace,
+    force_push_recovery: r.force_push_recovery,
   }));
   archivedCount = getRepositories(undefined, { onlyArchived: true }).length;
 } catch (err) {
@@ -251,6 +253,11 @@ function statusBadge(status: string | null): { cls: string; label: string } {
                       {r.debug_trace === 1 && (
                         <span class="badge text-bg-warning ms-1" title="Verbose git trace is enabled for this repository">
                           <i class="bi bi-bug-fill me-1"></i>trace
+                        </span>
+                      )}
+                      {r.force_push_recovery === 1 && (
+                        <span class="badge text-bg-warning ms-1" title="Force-push recovery will run on the next successful backup">
+                          <i class="bi bi-arrow-repeat me-1"></i>force-push recovery
                         </span>
                       )}
                     </td>

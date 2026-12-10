@@ -13,6 +13,7 @@ import {
   getBackupRuns,
   getRepository,
   initDatabase,
+  setRepositoryForcePushRecovery,
   updateBackupItem,
   upsertRepository,
 } from '../../src/lib/database.ts';
@@ -50,12 +51,12 @@ describe('database compatibility', () => {
     db = initDatabase(dir);
     assert.equal(db.pragma('journal_mode', { simple: true }), 'wal');
     assert.equal(db.pragma('foreign_keys', { simple: true }), 1);
-    assert.equal(db.pragma('user_version', { simple: true }), 6);
+    assert.equal(db.pragma('user_version', { simple: true }), 7);
     const repo = upsertRepository(repository);
     db.close();
 
     db = initDatabase(dir);
-    assert.equal(db.pragma('user_version', { simple: true }), 6);
+    assert.equal(db.pragma('user_version', { simple: true }), 7);
     assert.deepEqual(getRepository(repo.id), repo);
     assert.deepEqual(db.pragma('foreign_key_check'), []);
     assert.equal(db.pragma('integrity_check', { simple: true }), 'ok');
@@ -71,7 +72,7 @@ describe('database compatibility', () => {
     }
 
     db = initDatabase(dir);
-    assert.equal(db.pragma('user_version', { simple: true }), 6);
+    assert.equal(db.pragma('user_version', { simple: true }), 7);
     const repo = getRepository(42);
     assert.ok(repo);
     assert.equal(repo.name, 'repo');
@@ -79,6 +80,7 @@ describe('database compatibility', () => {
     assert.equal(repo.remote_path, null);
     assert.equal(repo.is_private, null);
     assert.equal(repo.skip_backup, 0);
+    assert.equal(repo.force_push_recovery, 0);
     assert.equal(repo.archived, 0);
     const [item] = getBackupItems(7);
     assert.equal(item.id, 9);
@@ -96,6 +98,25 @@ describe('database compatibility', () => {
       vcsType: 'tfvc',
       remotePath: '$/Repo/Main',
       isPrivate: true,
+    });
+
+    it('stores the one-shot force-push recovery marker only for Git repositories', () => {
+      db = initDatabase(dir);
+      const gitRepo = upsertRepository(repository);
+      assert.equal(gitRepo.force_push_recovery, 0);
+      assert.equal(setRepositoryForcePushRecovery(gitRepo.id, true), true);
+      assert.equal(getRepository(gitRepo.id)?.force_push_recovery, 1);
+      assert.equal(setRepositoryForcePushRecovery(gitRepo.id, false), true);
+      assert.equal(getRepository(gitRepo.id)?.force_push_recovery, 0);
+
+      const tfvcRepo = upsertRepository({
+        ...repository,
+        url: 'https://example.test/owner/tfvc',
+        name: 'tfvc',
+        vcsType: 'tfvc',
+      });
+      assert.equal(setRepositoryForcePushRecovery(tfvcRepo.id, true), false);
+      assert.equal(getRepository(tfvcRepo.id)?.force_push_recovery, 0);
     });
     const second = upsertRepository({ ...repository, url: `${repository.url}/other`, name: 'other' });
     const updated = upsertRepository({ ...repository, name: 'renamed' });

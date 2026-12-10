@@ -13,7 +13,7 @@ export interface RepositoryInfo {
 }
 
 /**
- * Per-repository debug-trace context passed into clone/pull calls.
+ * Per-repository context passed into clone/pull calls.
  *
  * Populated by the backup engine from the `repositories` DB row, so plugins
  * no longer have to reverse-lookup the flag via the repo URL — which was
@@ -21,7 +21,7 @@ export interface RepositoryInfo {
  * `*.visualstudio.com/DefaultCollection/…` vs. `dev.azure.com/…`).
  *
  * Optional so direct/test callers that do not have a DB row can still use
- * the plugin methods; tracing is simply disabled in that case.
+ * the plugin methods; tracing and force-push recovery are disabled by default.
  */
 export interface TraceContext {
   enabled: boolean;
@@ -30,6 +30,8 @@ export interface TraceContext {
 
 export interface PluginCallOptions {
   trace?: TraceContext;
+  /** Force-align the existing Option 1 checkout to the fetched remote default branch. */
+  forcePushRecovery?: boolean;
 }
 
 export interface ProviderPlugin {

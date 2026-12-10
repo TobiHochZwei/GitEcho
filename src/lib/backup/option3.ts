@@ -5,8 +5,8 @@
 //   clone/   bare `git clone --mirror` of the repository, with gc.auto=0 so
 //            unreachable commits (e.g. after upstream force-pushes) are
 //            preserved on disk indefinitely. Every cycle:
-//              git -C clone remote set-url origin <fresh-auth-url>
-//              git -C clone remote update --prune
+//              git --git-dir clone remote set-url origin <fresh-auth-url>
+//              git --git-dir clone remote update --prune
 //
 //   zips/    timestamped ZIP snapshots produced from the mirror via
 //            `git archive --format=zip HEAD`. SHA-256-deduplicated against
@@ -95,11 +95,11 @@ export async function backupOption3(
       mkdirSync(repoDir, { recursive: true });
       await git(['clone', '--mirror', authenticatedUrl, cloneDir]);
       // Disable auto-GC so unreachable commits are preserved indefinitely.
-      await git(['-C', cloneDir, 'config', 'gc.auto', '0']);
+      await git(['--git-dir', cloneDir, 'config', 'gc.auto', '0']);
     } else {
       // Refresh the remote URL so PAT rotation doesn't silently break fetches.
-      await git(['-C', cloneDir, 'remote', 'set-url', 'origin', authenticatedUrl]);
-      await git(['-C', cloneDir, 'remote', 'update', '--prune']);
+      await git(['--git-dir', cloneDir, 'remote', 'set-url', 'origin', authenticatedUrl]);
+      await git(['--git-dir', cloneDir, 'remote', 'update', '--prune']);
     }
 
     // ── 2. Snapshot the default branch into a temp ZIP ────────────────
@@ -108,7 +108,7 @@ export async function backupOption3(
     try {
       tempZipPath = path.join(tempDir, `${repo.name}.zip`);
       try {
-        await git(['-C', cloneDir, 'archive', '--format=zip', `--output=${tempZipPath}`, 'HEAD']);
+        await git(['--git-dir', cloneDir, 'archive', '--format=zip', `--output=${tempZipPath}`, 'HEAD']);
       } catch (err) {
         // Empty repository (no HEAD / no commits) — mirror is still the
         // source of truth, just nothing to snapshot.

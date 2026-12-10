@@ -694,7 +694,7 @@ export class AzureDevOpsPlugin implements ProviderPlugin {
       rethrowAsUnavailableIfMatch(error, repoDir);
     }
 
-    await this.fastForwardToRemoteDefault(repoDir);
+    await this.fastForwardToRemoteDefault(repoDir, opts.forcePushRecovery === true);
   }
 
   /**
@@ -703,9 +703,12 @@ export class AzureDevOpsPlugin implements ProviderPlugin {
    *   1. Refresh origin/HEAD so we know the current remote default.
    *   2. If the local branch still exists on the remote → ff-only merge.
    *   3. Otherwise → switch the local checkout to the new remote default.
-   *   4. On genuine divergence → warn and return (never force).
+   *   4. On unmarked divergence → warn and return; marked recovery aligns to origin.
    */
-  private async fastForwardToRemoteDefault(repoDir: string): Promise<void> {
+  private async fastForwardToRemoteDefault(
+    repoDir: string,
+    forcePushRecovery = false,
+  ): Promise<void> {
     // If the remote has no branches at all (e.g. a freshly created,
     // still-empty Azure DevOps repo), `git remote set-head --auto` cannot
     // resolve HEAD and fails with "Cannot determine remote HEAD". That's
@@ -718,6 +721,11 @@ export class AzureDevOpsPlugin implements ProviderPlugin {
       .then((result: { stdout: string }) => result.stdout.trim())
       .catch(() => '');
     if (remoteBranchList.length === 0) {
+      if (forcePushRecovery) {
+        throw new Error(
+          `[azuredevops] Cannot recover force-pushed repository "${repoDir}": remote has no branches`,
+        );
+      }
       logger.info(
         `[azuredevops] Remote for "${repoDir}" appears to be empty (no branches) — skipping fast-forward.`,
       );
@@ -737,9 +745,27 @@ export class AzureDevOpsPlugin implements ProviderPlugin {
       // ref looks like "origin/main" — strip the "origin/" prefix.
       remoteDefault = ref.replace(/^origin\//, '');
     } catch (error) {
+      if (forcePushRecovery) throw error;
       logger.warn(
         `[azuredevops] Could not determine remote default branch for "${repoDir}":`,
         error instanceof Error ? error.message : error,
+      );
+      return;
+    }
+
+    if (forcePushRecovery) {
+      if (!remoteDefault) {
+        throw new Error(
+          `[azuredevops] Cannot determine the remote default branch for "${repoDir}"`,
+        );
+      }
+      await execCommand(
+        'git',
+        gitArgs('-C', repoDir, 'checkout', '-f', '-B', remoteDefault, `origin/${remoteDefault}`),
+        { env: nonInteractiveGitEnv() },
+      );
+      logger.info(
+        `[azuredevops] Force-push recovery aligned "${repoDir}" with origin/${remoteDefault}`,
       );
       return;
     }

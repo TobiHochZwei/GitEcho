@@ -279,10 +279,13 @@ export class GitLabPlugin implements ProviderPlugin {
       rethrowAsUnavailableIfMatch(error, repoDir);
     }
 
-    await this.fastForwardToRemoteDefault(repoDir);
+    await this.fastForwardToRemoteDefault(repoDir, opts.forcePushRecovery === true);
   }
 
-  private async fastForwardToRemoteDefault(repoDir: string): Promise<void> {
+  private async fastForwardToRemoteDefault(
+    repoDir: string,
+    forcePushRecovery = false,
+  ): Promise<void> {
     // Empty remote (no branches yet) → `set-head --auto` would fail with
     // "Cannot determine remote HEAD". Detect and skip quietly.
     const remoteBranchList = await execFileAsync(
@@ -293,6 +296,9 @@ export class GitLabPlugin implements ProviderPlugin {
       .then(({ stdout }) => stdout.trim())
       .catch(() => '');
     if (remoteBranchList.length === 0) {
+      if (forcePushRecovery) {
+        throw new Error(`[gitlab] Cannot recover force-pushed repository "${repoDir}": remote has no branches`);
+      }
       logger.info(
         `[gitlab] Remote for "${repoDir}" appears to be empty (no branches) — skipping fast-forward.`,
       );
@@ -311,8 +317,24 @@ export class GitLabPlugin implements ProviderPlugin {
       );
       remoteDefault = ref.replace(/^origin\//, '');
     } catch (error) {
+      if (forcePushRecovery) throw error;
       logger.warn(
         `[gitlab] Could not determine remote default branch for "${repoDir}": ${(error as Error).message}`,
+      );
+      return;
+    }
+
+    if (forcePushRecovery) {
+      if (!remoteDefault) {
+        throw new Error(`[gitlab] Cannot determine the remote default branch for "${repoDir}"`);
+      }
+      await execCommand(
+        'git',
+        gitArgs('-C', repoDir, 'checkout', '-f', '-B', remoteDefault, `origin/${remoteDefault}`),
+        { env: nonInteractiveGitEnv() },
+      );
+      logger.info(
+        `[gitlab] Force-push recovery aligned "${repoDir}" with origin/${remoteDefault}`,
       );
       return;
     }

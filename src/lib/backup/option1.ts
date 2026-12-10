@@ -1,6 +1,7 @@
 // Option1: Git clone/pull strategy with history protection
 // - First run: clone the repo
-// - Subsequent runs: fetch + pull (never force, protect history)
+// - Subsequent runs: fetch + fast-forward; an explicit recovery marker opts
+//   into aligning the managed checkout after an upstream force-push.
 // - Directory structure: /backups/<provider>/<owner>/<repo>/
 
 import { existsSync, mkdirSync, rmSync } from 'node:fs';

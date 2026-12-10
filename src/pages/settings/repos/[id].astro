@@ -2,7 +2,7 @@
 // Per-repository detail page.
 //
 // Shows the canonical DB row (URL, provider, last sync status) with
-// editable user notes and a "skip future backups" toggle. Below that:
+// editable user notes and per-repository backup controls. Below that:
 // the last 20 backup attempts for this repo, joined with their run.
 //
 // Note: the backup engine does NOT overwrite last_sync_status when a
@@ -65,6 +65,7 @@ function statusBadge(status: string | null): { cls: string; label: string } {
 const pageTitle = repo ? `${repo.owner} / ${repo.name}` : 'Repository';
 const isSkipped = repo?.skip_backup === 1;
 const isTracing = repo?.debug_trace === 1;
+const isForcePushRecovery = repo?.force_push_recovery === 1;
 const activeLock = inspectBackupLock();
 const backupRunning = activeLock !== undefined;
 ---
@@ -220,6 +221,27 @@ const backupRunning = activeLock !== undefined;
             </div>
           </label>
         </div>
+
+        {repo.vcs_type === 'git' && (
+          <div class="form-check form-switch mb-3">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="force-push-recovery-toggle"
+              data-repo-id={repo.id}
+              checked={isForcePushRecovery}
+            />
+            <label class="form-check-label" for="force-push-recovery-toggle">
+              <strong>Recover from force-push on next backup</strong>
+              <div class="text-secondary small">
+                One-shot marker. With Option 1, the next backup aligns GitEcho's local checkout
+                to the upstream default branch and discards local-only changes. Option 2 and
+                Option 3 use their normal backup behavior. The marker clears after a successful
+                backup and stays enabled if the backup fails.
+              </div>
+            </label>
+          </div>
+        )}
 
         <div class="form-check form-switch mb-3">
           <input
@@ -509,13 +531,16 @@ const backupRunning = activeLock !== undefined;
 <script>
   import { Modal } from 'bootstrap';
 
-  // Client-side handlers for the skip toggle and notes textarea.
+  // Client-side handlers for repository settings and notes.
   // Both hit PATCH /api/repos/:id; success is signalled via the global
   // toast helper (see scripts/toasts.ts).
   const toastFn: (msg: string, variant?: string) => void =
     (window as unknown as { showToast?: (m: string, v?: string) => void }).showToast
       ?? ((m: string) => console.log(m));
   const skipToggle = document.getElementById('skip-backup-toggle') as HTMLInputElement | null;
+  const forcePushRecoveryToggle = document.getElementById(
+    'force-push-recovery-toggle',
+  ) as HTMLInputElement | null;
   const notesInput = document.getElementById('notes-input') as HTMLTextAreaElement | null;
   const notesCount = document.getElementById('notes-count');
   const notesSaveBtn = document.getElementById('notes-save-btn') as HTMLButtonElement | null;
@@ -555,6 +580,25 @@ const backupRunning = activeLock !== undefined;
       } else {
         // Revert UI on failure.
         skipToggle.checked = !skipToggle.checked;
+      }
+    });
+  }
+
+  if (forcePushRecoveryToggle) {
+    forcePushRecoveryToggle.addEventListener('change', async () => {
+      const id = forcePushRecoveryToggle.dataset.repoId!;
+      forcePushRecoveryToggle.disabled = true;
+      const ok = await patchRepo(id, { forcePushRecovery: forcePushRecoveryToggle.checked });
+      forcePushRecoveryToggle.disabled = false;
+      if (ok) {
+        toastFn(
+          forcePushRecoveryToggle.checked
+            ? 'Force-push recovery is marked for the next successful backup.'
+            : 'Force-push recovery marker cleared.',
+          'success',
+        );
+      } else {
+        forcePushRecoveryToggle.checked = !forcePushRecoveryToggle.checked;
       }
     });
   }

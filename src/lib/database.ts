@@ -31,6 +31,7 @@ export interface Repository {
   notes: string | null;
   skip_backup: number;
   debug_trace: number;
+  force_push_recovery: number;
   archived: number;
   archived_at: string | null;
   archive_path: string | null;
@@ -115,6 +116,7 @@ const SCHEMA = `
     notes TEXT,
     skip_backup INTEGER NOT NULL DEFAULT 0,
     debug_trace INTEGER NOT NULL DEFAULT 0,
+    force_push_recovery INTEGER NOT NULL DEFAULT 0,
     archived INTEGER NOT NULL DEFAULT 0,
     archived_at TEXT,
     archive_path TEXT,
@@ -223,6 +225,16 @@ const MIGRATIONS: ReadonlyArray<(instance: DatabaseInstance) => void> = [
   // Guarded for the same fresh-install reason as v2 -> v3.
   (instance) => {
     migrateAddColumnIfMissing(instance, 'backup_items', 'source_metadata', 'TEXT');
+  },
+  // v6 -> v7: persist a one-shot flag for recovering an Option 1 clone after
+  // an upstream force-push.
+  (instance) => {
+    migrateAddColumnIfMissing(
+      instance,
+      'repositories',
+      'force_push_recovery',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
   },
 ];
 
@@ -545,6 +557,19 @@ export function setRepositoryDebugTrace(id: number, enabled: boolean): boolean {
           SET debug_trace = @enabled,
               updated_at = ${ISO_UTC_NOW}
         WHERE id = @id`,
+    )
+    .run({ id, enabled: enabled ? 1 : 0 });
+  return result.changes > 0;
+}
+
+export function setRepositoryForcePushRecovery(id: number, enabled: boolean): boolean {
+  const database = getDatabase();
+  const result = database
+    .prepare(
+      `UPDATE repositories
+          SET force_push_recovery = @enabled,
+              updated_at = ${ISO_UTC_NOW}
+        WHERE id = @id AND vcs_type = 'git'`,
     )
     .run({ id, enabled: enabled ? 1 : 0 });
   return result.changes > 0;

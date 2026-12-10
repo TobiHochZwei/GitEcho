@@ -7,6 +7,7 @@ import {
   createBackupRun,
   getRepository,
   isRunCancellationRequested,
+  setRepositoryForcePushRecovery,
   updateBackupItem,
   updateBackupRun,
   updateRepositorySync,
@@ -224,6 +225,17 @@ export async function runBackup(options?: { repositoryId?: number }): Promise<Ba
       continue;
     }
 
+    const clearForcePushRecoveryMarker = () => {
+      if (
+        dbRepo.force_push_recovery === 1 &&
+        !setRepositoryForcePushRecovery(dbRepo.id, false)
+      ) {
+        logger.warn(
+          `[backup] Could not clear force-push recovery marker for ${repoLabel}; it will be retried on the next run`,
+        );
+      }
+    };
+
     if (repo.vcsType === 'tfvc') {
       const result = await backupTfvcSnapshot(
         {
@@ -284,6 +296,7 @@ export async function runBackup(options?: { repositoryId?: number }): Promise<Ba
           enabled: dbRepo.debug_trace === 1,
           repoId: dbRepo.id,
         },
+        forcePushRecovery: dbRepo.force_push_recovery === 1,
       };
       if (backupMode === 'option1') {
         const result = await backupOption1(plugin, repo, backupsDir, pluginOpts);
@@ -294,6 +307,7 @@ export async function runBackup(options?: { repositoryId?: number }): Promise<Ba
             status: 'success',
             completed_at: new Date().toISOString(),
           });
+          clearForcePushRecoveryMarker();
           logger.info(`[backup] ✓ ${repoLabel}`);
         } else if (result.unavailable) {
           unavailableCount++;
@@ -331,6 +345,7 @@ export async function runBackup(options?: { repositoryId?: number }): Promise<Ba
             zip_path: result.zipPath ?? null,
             completed_at: new Date().toISOString(),
           });
+          clearForcePushRecoveryMarker();
           logger.info(`[backup] ✓ ${repoLabel}${result.zipPath ? ' (new snapshot)' : ' (unchanged)'}`);
         } else if (result.unavailable) {
           unavailableCount++;

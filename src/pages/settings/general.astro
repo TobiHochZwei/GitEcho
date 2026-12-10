@@ -57,7 +57,7 @@ const serverTimeNow = new Date().toLocaleString('en-GB', {
           <div class="mb-3">
             <label class="form-label fw-semibold" for="backupMode">Backup mode</label>
             <select id="backupMode" name="backupMode" class="form-select">
-              <option value="option1" selected={cfg.backupMode === 'option1'}>option1 — git pull (history protected)</option>
+              <option value="option1" selected={cfg.backupMode === 'option1'}>option1 — git working copy (fast-forward by default)</option>
               <option value="option2" selected={cfg.backupMode === 'option2'}>option2 — ZIP snapshots</option>
               <option value="option3" selected={cfg.backupMode === 'option3'}>option3 — mirror clone + ZIP snapshots (strongest revision safety)</option>
             </select>

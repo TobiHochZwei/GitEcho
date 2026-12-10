@@ -242,7 +242,7 @@ export class GitHubPlugin implements ProviderPlugin {
       rethrowAsUnavailableIfMatch(error, repoDir);
     }
 
-    await this.fastForwardToRemoteDefault(repoDir);
+    await this.fastForwardToRemoteDefault(repoDir, opts.forcePushRecovery === true);
   }
 
   /**
@@ -251,9 +251,12 @@ export class GitHubPlugin implements ProviderPlugin {
    *   1. Refresh origin/HEAD so we know the current remote default.
    *   2. If the local branch still exists on the remote → ff-only merge.
    *   3. Otherwise → switch the local checkout to the new remote default.
-   *   4. On genuine divergence → warn and return (never force).
+   *   4. On unmarked divergence → warn and return; marked recovery aligns to origin.
    */
-  private async fastForwardToRemoteDefault(repoDir: string): Promise<void> {
+  private async fastForwardToRemoteDefault(
+    repoDir: string,
+    forcePushRecovery = false,
+  ): Promise<void> {
     // Empty remote (no branches yet) → `set-head --auto` would fail with
     // "Cannot determine remote HEAD". Detect and skip quietly.
     const remoteBranchList = await execFileAsync(
@@ -264,6 +267,9 @@ export class GitHubPlugin implements ProviderPlugin {
       .then(({ stdout }) => stdout.trim())
       .catch(() => '');
     if (remoteBranchList.length === 0) {
+      if (forcePushRecovery) {
+        throw new Error(`[github] Cannot recover force-pushed repository "${repoDir}": remote has no branches`);
+      }
       logger.info(
         `[github] Remote for "${repoDir}" appears to be empty (no branches) — skipping fast-forward.`,
       );
@@ -282,8 +288,24 @@ export class GitHubPlugin implements ProviderPlugin {
       );
       remoteDefault = ref.replace(/^origin\//, '');
     } catch (error) {
+      if (forcePushRecovery) throw error;
       logger.warn(
         `[github] Could not determine remote default branch for "${repoDir}": ${(error as Error).message}`,
+      );
+      return;
+    }
+
+    if (forcePushRecovery) {
+      if (!remoteDefault) {
+        throw new Error(`[github] Cannot determine the remote default branch for "${repoDir}"`);
+      }
+      await execCommand(
+        'git',
+        gitArgs('-C', repoDir, 'checkout', '-f', '-B', remoteDefault, `origin/${remoteDefault}`),
+        { env: nonInteractiveGitEnv() },
+      );
+      logger.info(
+        `[github] Force-push recovery aligned "${repoDir}" with origin/${remoteDefault}`,
       );
       return;
     }

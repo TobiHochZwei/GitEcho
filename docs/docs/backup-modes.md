@@ -13,8 +13,10 @@ The simplest and most storage-efficient mode. GitEcho clones each repository on 
 **How it works:**
 
 - First run: `git clone` into `/backups/<provider>/<owner>/<repo>/`
-- Subsequent runs: `git pull` to fetch the latest changes
+- Subsequent runs: fetch and fast-forward to the remote default branch
 - The Web UI **Browse** feature lets you navigate files and download ZIPs of any file, folder, or the entire repo
+
+If the upstream branch was force-pushed, open that repository's settings and enable **Recover from force-push on next backup**. With option1, the next successful run aligns GitEcho's local checkout to the current upstream default branch; this discards local-only changes in that managed checkout. The marker clears after a successful backup and remains set if the run fails. Options 2 and 3 use their normal backup behavior and clear the marker after success.
 
 **Pros:**
 
@@ -25,7 +27,7 @@ The simplest and most storage-efficient mode. GitEcho clones each repository on 
 
 **Cons:**
 
-- :x: Force-pushes upstream can rewrite history in the local clone
+- :x: Force-pushes upstream can diverge from the local clone unless the one-shot recovery marker is enabled
 - :x: No point-in-time snapshots
 
 **Best for:** Personal backups where you trust the upstream history and want fast, lightweight backups.

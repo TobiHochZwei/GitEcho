@@ -1,7 +1,7 @@
 // Per-repository read + update endpoint.
 //
 // GET   → repository row + recent backup history.
-// PATCH → accepts { notes?: string | null, skipBackup?: boolean } and
+// PATCH → accepts per-repository setting updates and
 //         persists what's provided. Notes are capped at 4000 characters.
 
 import type { APIRoute } from 'astro';
@@ -10,6 +10,7 @@ import {
   getRepositoryWithHistory,
   REPOSITORY_NOTES_MAX_LENGTH,
   setRepositoryDebugTrace,
+  setRepositoryForcePushRecovery,
   setRepositorySkipBackup,
   updateRepositoryNotes,
 } from '../../../lib/database.js';
@@ -21,6 +22,7 @@ interface PatchBody {
   notes?: string | null;
   skipBackup?: boolean;
   debugTrace?: boolean;
+  forcePushRecovery?: boolean;
 }
 
 function parseId(raw: string | undefined): number | undefined {
@@ -104,6 +106,29 @@ export const PATCH: APIRoute = async ({ params, request }) => {
       });
     }
     setRepositoryDebugTrace(id, body.debugTrace);
+  }
+
+  if (body.forcePushRecovery !== undefined) {
+    if (typeof body.forcePushRecovery !== 'boolean') {
+      return new Response(JSON.stringify({ error: 'forcePushRecovery must be a boolean' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const repo = getRepository(id);
+    if (!repo) {
+      return new Response(JSON.stringify({ error: 'Not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (repo.vcs_type !== 'git') {
+      return new Response(
+        JSON.stringify({ error: 'Force-push recovery is only available for Git repositories' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    setRepositoryForcePushRecovery(id, body.forcePushRecovery);
   }
 
   const result = getRepositoryWithHistory(id);
